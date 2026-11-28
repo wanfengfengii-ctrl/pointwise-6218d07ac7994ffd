@@ -45,13 +45,26 @@ POST 使用 `Content-Type: application/json`。GET 带 `Accept: application/json
 | 印房 | `GET /approval` | `approval_id`，返回原批准件 |
 | 印房 | `POST /issue` | `approval_id`, `sheet_id`, `desk`，返回 `issue` 与 `orders` |
 | 印房 | `GET /issue` | `issue_id`，返回原领纸及原单 |
-| 印台 | `POST /load` | `desk`, `issue_id`, `sheet_id`，返回 `load`、原单及实压 |
+| 印台 | `POST /load` | `desk`, `issue_id`, `sheet_id`，可选 `mode`（`whole` 或 `resume`），返回 `load`、原单及实压；续印试点另附 `progress` |
 | 印台 | `GET /load` | `load_id`，查装载、原单及已实压 |
-| 印台 | `POST /press` | `load_id`, `order_id`，首办或复领原实压首执 |
-| 印台 | `GET /receipt` | `receipt_id` 或 `load_id` 加 `order_id`，查原首执 |
-| 印房 | `POST /intake` | `receipt` 为台端首执对象，返回 `record` 与 `status` |
+| 印台 | `POST /press` | `load_id`, `order_id`，首办或复领原实压首执；续印试点返回该单进度 |
+| 印台 | `GET /receipt` | `receipt_id` 或 `load_id` 加 `order_id`，查原首执；试点逐格原据 `kind` 为 `dot` |
+| 印房 | `POST /intake` | `receipt` 为台端首执对象（整版首执或逐格 `dot` 原据），返回 `record` 与 `status` |
 | 印房 | `GET /status` | `issue_id`，返回实收、欠格及逐格原据 |
 | 印房 | `POST /seal` | `issue_id`，返回固定签样与 `seal_id` |
 | 印房 | `GET /lookup` | `seal_id`，返回原固定签样 |
 
 台号为 `north` 和 `south`。装载时台端读原派单，随后按本机原单副本实压。回件入账向原台核对已提交的首执。相同回件可重投，格组以集合核对并按行列规范化。同号异文不会覆盖已入账回件。查无记录返回 404，输入稿面不合法或纸外投影返回 422。旧稿批准、实纸重复发放、错台错纸、错装载错序、回件冲突及欠项签样返回 409。新回件的原台暂时无法联络时返回 503，可以用同一原首执重交。
+
+## 断压续印试点
+
+`POST /load` 带 `mode=resume` 选择续印试点，网页装载表单提供该选项；首次装载省略该字段时仍按普通整版办理。模式随首次装载固定：重投未指定模式时复领原装载，显式要求变更模式返回 409。
+
+- 试点的 `POST /load` 与 `GET /load?load_id=…` 在原装载响应中附 `progress`，按冻结原单顺序列出每色的 `order_id`、`pressed`、`missing`、`receipt_ids`。
+- `POST /press` 仍提交 `load_id` 和 `order_id`，首压与续办同入口。设备失答只实压部分格时也返回 200 和已核实进度；对已完成单再办只显示现有结果；前色欠格时返回 409 且不推动压头。`GET /load`、`GET /receipt` 等查询均不推进或唤醒压头。
+- 每个实际版格有一张固定原据：`kind` 为 `dot`，`cells` 恰含实际落墨的一格，`actual_sequence` 取压头脉冲号 `pulse_id`，`command` 是实际产生该脉冲的指令标识（原令与补令不同）。复领及服务重开后同一实压沿用原脉冲号和内容。
+- 每个应压版格只可实际落墨一次：迟到旧令在续写前到达则余部归原令、续办不重压；旧令暂扣到后续色版实压之后才释放时，过期窗口不落墨，已落脉冲保留。
+- 验收可乱序交逐格原据，重复交回只算一次；错纸、错单、错格、错源、同号异文或同一版格另记实压返回 409，拒收不改账。按实际落墨顺序核对色版先后，欠格拒签。
+- 签样 `coverage.provenance` 逐格保留首执号、原单、装载、台号、实压序及 `command`，冻结校样保留该格原稿出处；服务重开后可凭 `seal_id` 原样查回。普通整版办理、旧签样与原回归的 JSON 和网页办理保持原约定。
+- 每台压头使用独立 SQLite 文件 `<desk>-head.sqlite3`（与台库同目录），只记录原始坐标、窗口和脉冲，演练控制（`arm_cut`、`release` 等）见 `INTERRUPTED-PRESS.md`，无网页入口。
+

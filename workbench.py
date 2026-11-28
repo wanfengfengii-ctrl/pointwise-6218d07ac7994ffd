@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from html import escape
+from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -10,6 +11,32 @@ from threading import Thread
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
+
+
+class FormParser(HTMLParser):
+    def __init__(self, html):
+        super().__init__(convert_charrefs=True)
+        self.forms = []
+        self.current = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == 'form':
+            self.current = {'action': values['action'], 'method': values['method'], 'fields': {}}
+            self.forms.append(self.current)
+        if tag in ('input', 'select') and self.current is not None and 'name' in values:
+            self.current['fields'][values['name']] = values.get('value', '')
+
+    def handle_endtag(self, tag):
+        if tag == 'form':
+            self.current = None
+
+    def find(self, action):
+        return next(entry for entry in self.forms if entry['action'] == action)
+
+    def find_all(self, action):
+        return [entry for entry in self.forms if entry['action'] == action]
 
 
 class Problem(Exception):

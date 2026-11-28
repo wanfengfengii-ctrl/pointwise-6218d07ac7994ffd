@@ -25,6 +25,14 @@ def _initialize(db, desk):
             UNIQUE(load_id, order_id), UNIQUE(load_id, actual_sequence),
             FOREIGN KEY(load_id, order_id) REFERENCES loaded_orders(load_id, order_id)
         )''')
+        db.execute('''CREATE TABLE IF NOT EXISTS load_modes (
+            load_id TEXT PRIMARY KEY REFERENCES loads(load_id), mode TEXT NOT NULL
+        )''')
+        db.execute('''CREATE TABLE IF NOT EXISTS resume_attempts (
+            load_id TEXT NOT NULL, order_id TEXT NOT NULL, attempt INTEGER NOT NULL,
+            command TEXT NOT NULL, PRIMARY KEY(load_id, order_id, attempt),
+            FOREIGN KEY(load_id, order_id) REFERENCES loaded_orders(load_id, order_id)
+        )''')
 
 
 def _check_identity(db, desk):
@@ -82,3 +90,22 @@ def read_stored_receipt(db, *, receipt_id=None, load_id=None, order_id=None):
         row = db.execute('SELECT payload FROM impressions WHERE load_id = ? AND order_id = ?',
                          (load_id, order_id)).fetchone()
     return json.loads(row['payload']) if row is not None else None
+
+
+def read_load_mode(db, load_id):
+    row = db.execute('SELECT mode FROM load_modes WHERE load_id = ?', (load_id,)).fetchone()
+    return row['mode'] if row is not None else 'whole'
+
+
+def save_load_mode(db, load_id, mode):
+    db.execute('INSERT INTO load_modes VALUES (?, ?)', (load_id, mode))
+
+
+def next_resume_command(db, load_id, order_id):
+    row = db.execute('SELECT COALESCE(MAX(attempt), 0) AS attempts FROM resume_attempts '
+                     'WHERE load_id = ? AND order_id = ?', (load_id, order_id)).fetchone()
+    attempt = row['attempts'] + 1
+    command = f'{order_id}#{attempt}'
+    db.execute('INSERT INTO resume_attempts VALUES (?, ?, ?, ?)',
+               (load_id, order_id, attempt, command))
+    return command

@@ -1,5 +1,4 @@
 from copy import deepcopy
-from html.parser import HTMLParser
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,34 +8,13 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from run_workday import Workday
-from workbench import database, read_seed, running
+from workbench import FormParser, database, read_seed, running
+from press.head_fixture import Head
+from press.resume import head_path_for
 
 
 class ResponseLost(Exception):
     pass
-
-
-class FormParser(HTMLParser):
-    def __init__(self, html):
-        super().__init__(convert_charrefs=True)
-        self.forms = []
-        self.current = None
-        self.feed(html)
-
-    def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if tag == 'form':
-            self.current = {'action': values['action'], 'method': values['method'], 'fields': {}}
-            self.forms.append(self.current)
-        if tag == 'input' and self.current is not None and 'name' in values:
-            self.current['fields'][values['name']] = values.get('value', '')
-
-    def handle_endtag(self, tag):
-        if tag == 'form':
-            self.current = None
-
-    def find(self, action):
-        return next(entry for entry in self.forms if entry['action'] == action)
 
 
 class WorkdayTest(unittest.TestCase):
@@ -159,3 +137,27 @@ class WorkdayTest(unittest.TestCase):
 
     def seal(self, issued, status=200):
         return self.call('room', '/seal', status=status, payload={'issue_id': issued['issue']['issue_id']})
+
+    def head_path(self, desk):
+        return head_path_for(self.day.station_path(desk))
+
+    def head(self, desk):
+        return database(self.head_path(desk), 'rw')
+
+    def resume_load(self, issued, *, mode='resume'):
+        issue = issued['issue']
+        return self.call(issue['desk'], '/load', status=201,
+                         payload={key: issue[key] for key in ('desk', 'issue_id', 'sheet_id')}
+                         | {'mode': mode})
+
+    def arm_cut(self, desk, load_id, *, after=1, release_on_write=False):
+        with self.head(desk) as db:
+            Head(db).arm_cut(load_id, after=after, release_on_write=release_on_write)
+
+    def release_head(self, desk, load_id):
+        with self.head(desk) as db:
+            return Head(db).release(load_id)
+
+    def head_pulses(self, desk, load_id):
+        with self.head(desk) as db:
+            return Head(db).snapshot(load_id)['pulses']

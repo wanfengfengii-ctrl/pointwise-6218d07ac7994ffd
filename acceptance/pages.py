@@ -18,12 +18,21 @@ def _coverage_panel(status):
     missing = [(item['plate_id'], item['order_id'], grid_label(item['cells'])) for item in status['missing']]
     received = [(item['actual_sequence'], item['plate_id'], item['order_id'], item['receipt_id'],
                  grid_label(item['cells'])) for item in status['received']]
-    evidence = [(item['plate_id'], grid_label([[item['row'], item['col']]]), item['desk'],
-                 item['order_id'], item['receipt_id']) for item in status['provenance']]
+    with_command = any('command' in item for item in status['provenance'])
+    if with_command:
+        evidence = [(item['plate_id'], grid_label([[item['row'], item['col']]]), item['desk'],
+                     item['order_id'], item['receipt_id'], item['actual_sequence'], item['command'])
+                    for item in status['provenance']]
+        evidence_table = rows_table(('版号', '纸格', '实压台', '原单', '原据', '实压序', '指令'),
+                                    evidence, '逐格实压原据')
+    else:
+        evidence = [(item['plate_id'], grid_label([[item['row'], item['col']]]), item['desk'],
+                     item['order_id'], item['receipt_id']) for item in status['provenance']]
+        evidence_table = rows_table(('版号', '纸格', '实压台', '原单', '首执'), evidence, '逐格实压原据')
     order_note = '' if status['sequence_valid'] else '<p>实压顺序不符，请核对台端原据。</p>'
     return (rows_table(('实压序', '版号', '原单', '首执', '格组'), received, '已收原件')
             + (rows_table(('版号', '待交原单', '欠格'), missing, '待补原件') if missing else '<p>无欠格。</p>')
-            + rows_table(('版号', '纸格', '实压台', '原单', '首执'), evidence, '逐格实压原据') + order_note)
+            + evidence_table + order_note)
 
 
 def _status_body(status):
