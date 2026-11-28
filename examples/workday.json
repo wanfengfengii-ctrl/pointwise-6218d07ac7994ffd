@@ -1,0 +1,32 @@
+{
+  "seed_id": "reading-room-v1",
+  "sources": [
+    {"source_id": "READ-01", "title": "社区阅读站校读底本", "reference": "春日读本第 1 节"},
+    {"source_id": "NOTE-02", "title": "领读补注底本", "reference": "读音补注第 2 条"}
+  ],
+  "paper_types": [
+    {"paper_id": "strip", "name": "双格试纸", "width": 2, "height": 1},
+    {"paper_id": "wide", "name": "三格试纸", "width": 3, "height": 1}
+  ],
+  "sheet_cards": [
+    {"sheet_id": "P01", "paper_id": "strip", "label": "双格试纸一"},
+    {"sheet_id": "P02", "paper_id": "strip", "label": "双格试纸二"},
+    {"sheet_id": "P03", "paper_id": "strip", "label": "双格试纸三"},
+    {"sheet_id": "W01", "paper_id": "wide", "label": "三格试纸一"}
+  ],
+  "draft": {
+    "lines": [
+      {"source_id": "READ-01", "text": "春风翻开大字书。"},
+      {"source_id": "NOTE-02", "text": "午后一起读。"}
+    ],
+    "plates": [
+      {"plate_id": "Z", "colour": "靛蓝", "swatch": "#254472", "width": 2, "height": 1, "dots": [
+        {"original": [0, 0], "target": [0, 0], "line": 1},
+        {"original": [0, 1], "target": [0, 1], "line": 1}
+      ]},
+      {"plate_id": "A", "colour": "赭红", "swatch": "#963d23", "width": 1, "height": 1, "dots": [
+        {"original": [0, 0], "target": [0, 1], "line": 2}
+      ]}
+    ]
+  }
+}
